@@ -228,8 +228,9 @@ def plot_class(param: PlotParam) -> str:
 
 
 SP_RE = re.compile(
-    r"^(\S+) \S+ harvester \S+\s*: INFO\s+(?:challenge_hash: (\S+) \.\.\.)?(\d+) plots were eligible.*?"
-    r"Found (\d+) V1 proofs and (\d+) V2 qualities\. Time: ([\d.]+) s\. Total (\d+) plots"
+    r"^(\S+) \S+ harvester \S+\s*: INFO\s+(?:challenge_hash: (\S+) \.\.\.)?(\d+) plots were eligible"
+    r"(?: for farming challenge_hash: (\S+?)\.\.\.)?.*?"  # 3.0.0b1 moved the challenge after the count
+    r"Found (\d+) V1 proofs and (\d+) V2 qualities\. Time: ([\d.]+) s\. Total (?:(\d+) plots|(\d+) V1 and (\d+) V2 plots)"
 )
 FARMED_RE = re.compile(r"^(\S+) .*Farmed unfinished_block (\w+), SP: (\d+)")
 LEVEL_RE = re.compile(r"^(\S+) \S+ (\S+) (\S+)\s*: (WARNING|ERROR|CRITICAL)\s+(.*)")
@@ -712,7 +713,9 @@ class Collector:
 
     def _parse_line(self, line: str) -> None:
         if m := SP_RE.match(line):
-            t, challenge, eligible, v1, v2, secs, plots = m.groups()
+            t, challenge, eligible, challenge_after, v1, v2, secs, plots, v1_plots, v2_plots = m.groups()
+            challenge = challenge or challenge_after
+            plots = plots or int(v1_plots) + int(v2_plots)
             if challenge:
                 strength.harvester_sp(challenge, int(eligible))
             sp = {"t": log_time(t), "eligible": int(eligible), "v1": int(v1), "v2": int(v2), "proofs": int(v1) + int(v2), "s": float(secs), "plots": int(plots)}
